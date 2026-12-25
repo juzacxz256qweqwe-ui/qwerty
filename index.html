@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Адвент-календарь 🎄</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh;
+    background: linear-gradient(160deg, #1a1a2e 0%, #16213e 40%, #0f3460 100%);
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 2rem 1rem;
+    overflow-x: hidden;
+  }
+
+  /* Снежинки */
+  .snow {
+    position: fixed;
+    top: -10px;
+    color: #fff;
+    opacity: 0.8;
+    font-size: 1.2rem;
+    animation: fall linear infinite;
+    pointer-events: none;
+    z-index: 0;
+  }
+  @keyframes fall {
+    to { transform: translateY(105vh) rotate(360deg); }
+  }
+
+  h1 {
+    font-size: clamp(1.6rem, 5vw, 2.6rem);
+    text-align: center;
+    margin-bottom: 0.3rem;
+    text-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+    z-index: 1;
+  }
+  .subtitle {
+    opacity: 0.8;
+    margin-bottom: 2rem;
+    text-align: center;
+    z-index: 1;
+  }
+
+  .calendar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 1rem;
+    max-width: 900px;
+    width: 100%;
+    z-index: 1;
+  }
+
+  .door {
+    aspect-ratio: 1 / 1;
+    border-radius: 16px;
+    background: linear-gradient(145deg, #e94560, #c62a4a);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 6px 20px rgba(233, 69, 96, 0.4);
+    transition: transform 0.25s, box-shadow 0.25s;
+    border: 2px solid rgba(255,255,255,0.15);
+  }
+
+  .door:hover:not(.locked):not(.opened) {
+    transform: translateY(-5px) scale(1.03);
+    box-shadow: 0 10px 30px rgba(233, 69, 96, 0.7);
+  }
+
+  .door .num {
+    font-size: 2.2rem;
+    font-weight: 800;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  }
+  .door .month {
+    font-size: 0.75rem;
+    opacity: 0.85;
+    margin-top: 2px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  /* Закрытое (ещё не наступил день) */
+  .door.locked {
+    background: linear-gradient(145deg, #3a3a5c, #2a2a45);
+    cursor: not-allowed;
+    box-shadow: none;
+    opacity: 0.7;
+  }
+  .door.locked .num { opacity: 0.5; }
+  .door.locked::after {
+    content: '🔒';
+    position: absolute;
+    bottom: 8px;
+    font-size: 1rem;
+  }
+
+  /* Открытое */
+  .door.opened {
+    background: #fff;
+    cursor: default;
+    box-shadow: 0 0 25px rgba(255, 215, 0, 0.6);
+    border-color: gold;
+  }
+  .door.opened img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    border-radius: 14px;
+  }
+  .door.opened .num,
+  .door.opened .month,
+  .door.opened::after { display: none; }
+
+  /* Сегодняшнее доступное окошко — пульсирует */
+  .door.today {
+    animation: pulse 1.8s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 6px 20px rgba(233, 69, 96, 0.4); }
+    50% { box-shadow: 0 6px 35px rgba(255, 215, 0, 0.9); }
+  }
+
+  /* Модальное окно с фото */
+  .modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 1rem;
+    animation: fadeIn 0.3s;
+  }
+  .modal.show { display: flex; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  .modal-content {
+    position: relative;
+    max-width: 90vw;
+    max-height: 90vh;
+  }
+  .modal-content img {
+    max-width: 100%;
+    max-height: 85vh;
+    border-radius: 16px;
+    box-shadow: 0 0 60px rgba(255, 215, 0, 0.5);
+    display: block;
+  }
+  .modal-close {
+    position: absolute;
+    top: -18px;
+    right: -18px;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: #e94560;
+    color: #fff;
+    border: 2px solid #fff;
+    font-size: 1.3rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.2s;
+  }
+  .modal-close:hover { transform: scale(1.15) rotate(90deg); }
+
+  footer {
+    margin-top: 2.5rem;
+    opacity: 0.6;
+    font-size: 0.85rem;
+    z-index: 1;
+  }
+</style>
+</head>
+<body>
+
+  <h1>🎄 Адвент-календарь 🎁</h1>
+  <p class="subtitle">Открывай по одному окошку каждый день — с 26 декабря по 1 января</p>
+
+  <div class="calendar" id="calendar"></div>
+
+  <footer>Сделано с ❤️ специально для тебя</footer>
+
+  <!-- Модальное окно -->
+  <div class="modal" id="modal">
+    <div class="modal-content">
+      <button class="modal-close" id="modalClose">✕</button>
+      <img id="modalImg" src="" alt="Сюрприз">
+    </div>
+  </div>
+
+<script>
+  // ====== НАСТРОЙКИ ======
+  // Даты окошек: с 26 декабря по 1 января (26,27,28,29,30,31 декабря и 1 января)
+  const DOORS = [
+    { day: 26, month: 12, img: 'https://picsum.photos/id/1060/600/600' },
+    { day: 27, month: 12, img: 'https://picsum.photos/id/1074/600/600' },
+    { day: 28, month: 12, img: 'https://picsum.photos/id/1067/600/600' },
+    { day: 29, month: 12, img: 'https://picsum.photos/id/1080/600/600' },
+    { day: 30, month: 12, img: 'https://picsum.photos/id/1084/600/600' },
+    { day: 31, month: 12, img: 'https://picsum.photos/id/1069/600/600' },
+    { day: 1,  month: 1,  img: 'https://picsum.photos/id/1073/600/600' },
+  ];
+
+  // ====== ЛОГИКА ======
+  const calendar = document.getElementById('calendar');
+  const modal = document.getElementById('modal');
+  const modalImg = document.getElementById('modalImg');
+  const modalClose = document.getElementById('modalClose');
+
+  const now = new Date();
+  const todayYear = now.getFullYear();
+  const todayMonth = now.getMonth() + 1; // 1-12
+  const todayDay = now.getDate();
+
+  // Определяем год для окошек:
+  // Если сейчас декабрь — год текущий. Если январь — год текущий (1 января),
+  // а декабрьские окошки будут следующего года? Упростим: считаем, что
+  // календарь "активен" с 26 декабря текущего года по 1 января следующего.
+  function isToday(door) {
+    // Окошко 1 января относится к следующему году, если сейчас декабрь
+    if (door.month === 1) {
+      const janYear = todayMonth === 12 ? todayYear + 1 : todayYear;
+      return todayMonth === 1 && todayDay === door.day;
+    }
+    return todayMonth === door.month && todayDay === door.day;
+  }
+
+  // Прошло ли время окошка (его день уже наступил или прошёл)
+  function isUnlocked(door) {
+    // Формируем дату окошка
+    let year;
+    if (door.month === 12) {
+      // Декабрьское окошко — в текущем году, если сейчас декабрь/январь
+      year = (todayMonth === 1) ? todayYear - 1 : todayYear;
+    } else {
+      // Январьское окошко — в следующем году, если сейчас декабрь
+      year = (todayMonth === 12) ? todayYear + 1 : todayYear;
+    }
+    const doorDate = new Date(year, door.month - 1, door.day, 0, 0, 0);
+    const nowDate = new Date(todayYear, todayMonth - 1, todayDay, 23, 59, 59);
+    return nowDate >= doorDate;
+  }
+
+  DOORS.forEach((door) => {
+    const el = document.createElement('div');
+    el.className = 'door';
+
+    const unlocked = isUnlocked(door);
+
+    // Проверяем, открыто ли уже (сохраняем в localStorage)
+    const key = `advent_${door.month}_${door.day}`;
+    const alreadyOpened = localStorage.getItem(key) === '1' && unlocked;
+
+    if (!unlocked) {
+      el.classList.add('locked');
+    } else if (alreadyOpened) {
+      el.classList.add('opened');
+      el.innerHTML = `<img src="${door.img}" alt="Сюрприз ${door.day}">`;
+    } else {
+      el.classList.add('unlocked');
+      if (isToday(door)) el.classList.add('today');
+      el.innerHTML = `
+        <span class="num">${door.day}</span>
+        <span class="month">${door.month === 12 ? 'дек' : 'янв'}</span>
+      `;
+    }
+
+    // Клик
+    el.addEventListener('click', () => {
+      if (el.classList.contains('locked')) {
+        // Не даём открыть раньше времени
+        shake(el);
+        return;
+      }
+      if (el.classList.contains('opened')) {
+        // Уже открыто — просто показываем фото
+        openModal(door.img);
+        return;
+      }
+      // Открываем впервые
+      localStorage.setItem(key, '1');
+      el.classList.remove('unlocked', 'today');
+      el.classList.add('opened');
+      el.innerHTML = `<img src="${door.img}" alt="Сюрприз ${door.day}">`;
+      setTimeout(() => openModal(door.img), 150);
+    });
+
+    calendar.appendChild(el);
+  });
+
+  function shake(el) {
+    el.animate([
+      { transform: 'translateX(0)' },
+      { transform: 'translateX(-6px)' },
+      { transform: 'translateX(6px)' },
+      { transform: 'translateX(-6px)' },
+      { transform: 'translateX(0)' },
+    ], { duration: 300 });
+  }
+
+  function openModal(src) {
+    modalImg.src = src;
+    modal.classList.add('show');
+  }
+  modalClose.addEventListener('click', () => modal.classList.remove('show'));
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) modal.classList.remove('show');
+  });
+
+  // ====== СНЕЖИНКИ ======
+  for (let i = 0; i < 40; i++) {
+    const s = document.createElement('div');
+    s.className = 'snow';
+    s.textContent = ['❄','❅','❆','✻'][Math.floor(Math.random()*4)];
+    s.style.left = Math.random() * 100 + 'vw';
+    s.style.animationDuration = (5 + Math.random() * 10) + 's';
+    s.style.animationDelay = Math.random() * 10 + 's';
+    s.style.fontSize = (0.6 + Math.random() * 1.2) + 'rem';
+    document.body.appendChild(s);
+  }
+</script>
+</body>
+</html>
